@@ -101,64 +101,70 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // substring(7) cuts off "Bearer " and leaves only the raw token string:
         jwt = authHeader.substring(7);
 
-        // =====================================================================
-        // STEP 3: Extract the user email (subject) from the token
-        // =====================================================================
-        userEmail = jwtService.extractUsername(jwt);
-
-        /**
-         * =====================================================================
-         * STEP 4: Check if user is already authenticated in this thread
-         * =====================================================================
-         * 
-         * 1. (userEmail != null): Token must contain a valid subject (email).
-         * 2. (SecurityContextHolder.getContext().getAuthentication() == null):
-         *    SecurityContextHolder is Spring's memory of who is currently logged in.
-         *    If getAuthentication() is null, this request hasn't been authenticated yet.
-         *    If it is NOT null, the user is already authenticated (avoid redundant DB lookups).
-         */
-        if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            // Fetch the user from MySQL database via ApplicationConfig's userDetailsService bean
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
+        try {
+            // =====================================================================
+            // STEP 3: Extract the user email (subject) from the token
+            // =====================================================================
+            userEmail = jwtService.extractUsername(jwt);
 
             /**
-             * =================================================================
-             * STEP 5: Cryptographically validate the token
-             * =================================================================
-             * Verifies:
-             * 1. Token's email matches the user in the database.
-             * 2. Token expiration timestamp is still in the future.
-             * 3. HMAC-SHA256 signature is valid and untampered.
+             * =====================================================================
+             * STEP 4: Check if user is already authenticated in this thread
+             * =====================================================================
+             * 
+             * 1. (userEmail != null): Token must contain a valid subject (email).
+             * 2. (SecurityContextHolder.getContext().getAuthentication() == null):
+             *    SecurityContextHolder is Spring's memory of who is currently logged in.
+             *    If getAuthentication() is null, this request hasn't been authenticated yet.
+             *    If it is NOT null, the user is already authenticated (avoid redundant DB lookups).
              */
-            if (jwtService.isTokenValid(jwt, userDetails)) {
+            if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+
+                // Fetch the user from MySQL database via ApplicationConfig's userDetailsService bean
+                UserDetails userDetails = this.userDetailsService.loadUserByUsername(userEmail);
 
                 /**
-                 * Create an authenticated token badge:
-                 * - principal: userDetails (who the user is)
-                 * - credentials: null (we don't keep passwords in memory after auth)
-                 * - authorities: userDetails.getAuthorities() (their roles: ROLE_CUSTOMER, etc.)
+                 * =================================================================
+                 * STEP 5: Cryptographically validate the token
+                 * =================================================================
+                 * Verifies:
+                 * 1. Token's email matches the user in the database.
+                 * 2. Token expiration timestamp is still in the future.
+                 * 3. HMAC-SHA256 signature is valid and untampered.
                  */
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,
-                        null,
-                        userDetails.getAuthorities()
-                );
+                if (jwtService.isTokenValid(jwt, userDetails)) {
 
-                // Build request details (IP address, session ID) into the authentication token
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    /**
+                     * Create an authenticated token badge:
+                     * - principal: userDetails (who the user is)
+                     * - credentials: null (we don't keep passwords in memory after auth)
+                     * - authorities: userDetails.getAuthorities() (their roles: ROLE_CUSTOMER, etc.)
+                     */
+                    UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
+                            userDetails,
+                            null,
+                            userDetails.getAuthorities()
+                    );
 
-                /**
-                 * =============================================================
-                 * STEP 6: Register the user into Spring Security Context
-                 * =============================================================
-                 * From this point forward, Spring Security treats this request as
-                 * fully authenticated. Downstream controllers can access the user via:
-                 * @AuthenticationPrincipal User currentUser, or
-                 * SecurityContextHolder.getContext().getAuthentication()
-                 */
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+                    // Build request details (IP address, session ID) into the authentication token
+                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+
+                    /**
+                     * =============================================================
+                     * STEP 6: Register the user into Spring Security Context
+                     * =============================================================
+                     * From this point forward, Spring Security treats this request as
+                     * fully authenticated. Downstream controllers can access the user via:
+                     * @AuthenticationPrincipal User currentUser, or
+                     * SecurityContextHolder.getContext().getAuthentication()
+                     */
+                    SecurityContextHolder.getContext().setAuthentication(authToken);
+                }
             }
+        } catch (Exception ex) {
+            // Invalid or expired JWT should not crash public (permitAll) endpoints.
+            // Leaving SecurityContext empty lets protected routes return 401/403 normally.
+            SecurityContextHolder.clearContext();
         }
 
         // =====================================================================
