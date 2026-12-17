@@ -1,7 +1,6 @@
 package com.shopsphere.category;
 
 import com.shopsphere.category.dto.CategoryResponse;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,74 +68,5 @@ public class CategoryService {
                 .displayOrder(category.getDisplayOrder())
                 .subCategories(childDtos)
                 .build();
-    }
-
-    /**
-     * Auto-seed demo categories on startup if the database table is empty!
-     * This ensures you immediately have real data to test in Swagger and React.
-     */
-    @PostConstruct
-    @Transactional
-    public void seedInitialCategories() {
-        if (categoryRepository.count() > 0) {
-            return; // Data already exists, do nothing
-        }
-
-        // 1. Root: Electronics
-        Category electronics = Category.builder()
-                .name("Electronics")
-                .slug("electronics")
-                .description("Smartphones, computing, cameras, and audio")
-                .displayOrder(1)
-                .build();
-        categoryRepository.save(electronics);
-
-        // Subcategories for Electronics
-        Category laptops = Category.builder()
-                .name("Computers & Laptops")
-                .slug("computers-laptops")
-                .parent(electronics)
-                .displayOrder(1)
-                .build();
-        Category phones = Category.builder()
-                .name("Smartphones")
-                .slug("smartphones")
-                .parent(electronics)
-                .displayOrder(2)
-                .build();
-        categoryRepository.saveAll(List.of(laptops, phones));
-
-        // 2. Root: Fashion
-        Category fashion = Category.builder()
-                .name("Fashion & Apparel")
-                .slug("fashion-apparel")
-                .description("Clothing, footwear, and accessories")
-                .displayOrder(2)
-                .build();
-        categoryRepository.save(fashion);
-
-        // Subcategories for Fashion
-        Category mens = Category.builder()
-                .name("Men's Wear")
-                .slug("mens-wear")
-                .parent(fashion)
-                .displayOrder(1)
-                .build();
-        Category womens = Category.builder()
-                .name("Women's Wear")
-                .slug("womens-wear")
-                .parent(fashion)
-                .displayOrder(2)
-                .build();
-        categoryRepository.saveAll(List.of(mens, womens));
-
-        // 3. Root: Home & Living
-        Category home = Category.builder()
-                .name("Home & Living")
-                .slug("home-living")
-                .description("Furniture, decor, and kitchen essentials")
-                .displayOrder(3)
-                .build();
-        categoryRepository.save(home);
     }
 }

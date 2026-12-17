@@ -20,14 +20,14 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     /**
      * Flexible multi-facet search query:
-     * - keyword matches title, brand, or description
-     * - optional categorySlug filter
+     * - keyword matches title or brand
+     * - optional categorySlug filter (matches category OR its parent category)
      * - optional minPrice and maxPrice filters
      */
-    @Query("SELECT p FROM Product p WHERE p.active = true " +
+    @Query("SELECT p FROM Product p LEFT JOIN p.category c LEFT JOIN c.parent cp WHERE p.active = true " +
            "AND (:keyword IS NULL OR LOWER(p.title) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
            "     OR LOWER(p.brand) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
-           "AND (:categorySlug IS NULL OR p.category.slug = :categorySlug) " +
+           "AND (:categorySlug IS NULL OR c.slug = :categorySlug OR cp.slug = :categorySlug) " +
            "AND (:minPrice IS NULL OR p.basePrice >= :minPrice) " +
            "AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice)")
     Page<Product> searchProducts(
